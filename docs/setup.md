@@ -226,6 +226,7 @@ pm2 start node --name lorciv -- --env-file-if-exists=.env src/server.js
 # survive reboot:
 pm2 save
 pm2 startup                     # prints a `sudo env PATH=... pm2 startup ... -u lorciv --hp /home/lorciv` line: run that as ubuntu
+systemctl is-enabled pm2-lorciv # "enabled", or the app won't start after a reboot
 
 
 pm2 list                        # see all running processes and their status

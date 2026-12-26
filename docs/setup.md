@@ -119,10 +119,10 @@ LorCiv runs on the same EC2 instance as LorChess, as a separate process under
 its own system user, on its own port, with its own database, `.env`, pm2 daemon
 and backups. The two apps share nothing but the machine and Caddy.
 
-Machine-wide pieces (Node, the global pm2 package, Caddy, sqlite3, rclone) were
-installed once by the LorChess setup and are not repeated here; what follows is
-what LorCiv adds, plus the per-user steps, which every app user does for
-themselves.
+Machine-wide pieces (Node, the global pm2 package, Caddy, sqlite3, rclone, the
+swap file) were set up once by the LorChess setup and are not repeated here; what
+follows is what LorCiv adds, plus the per-user steps, which every app user does
+for themselves.
 
 ## setup user
 
@@ -217,7 +217,11 @@ or better use pm2 (the global package is already installed, by LorChess's
 setup; each user runs their own daemon):
 ```
 sudo -u lorciv -i
-pm2 start npm --name "lorciv" -- start
+cd ~/lorciv
+# node directly, not `npm start`: npm would stay in memory beside the game.
+# The same command as "start" in package.json: when that changes, `pm2 delete` it,
+# start it again with the new command, then `pm2 save`.
+pm2 start node --name lorciv -- --env-file-if-exists=.env src/server.js
 
 # survive reboot:
 pm2 save

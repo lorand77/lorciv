@@ -16,6 +16,7 @@ absent player's seat is handed to the AI.
 - Turn timers from one minute to three days; missed turns hand the seat to the AI
 - Games survive reloads and server restarts; nothing is lost
 - Spectating, in-game chat, "your turn" notifications
+- Game replays, a leaderboard, player profiles, achievements and friends
 
 ## Stack
 

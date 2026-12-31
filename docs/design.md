@@ -304,7 +304,9 @@ Events:
   (`warn`, `names`).
 - **Health** (`src/health.js`): `health.failed` (`error`), when `/health`
   answers 503: `reason=disk_low` with `free_pct` (under 10 % free where the
-  database lives), or `reason=error` with `err`. The uptime check sees only
+  database lives), `reason=turn_overdue` with `games` (a human turn ran out
+  over a minute ago and is still not ended, so that game is stuck), or
+  `reason=error` with `err`. The uptime check sees only
   the status; this line says why. A healthy `/health` writes nothing: it sits
   ahead of the session and the request log, so a check every few minutes
   neither fills the log nor touches the session store.

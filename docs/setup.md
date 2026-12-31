@@ -454,8 +454,11 @@ pm2 start lorciv
 ```
 ## monitoring (Better Stack)
 
-`/health` answers 200 when the app is up, the database reads and >10 % of the
-disk is free; otherwise 503, with the reason in `pm2 logs` (`health.failed`).
+`/health` answers 200 when the app is up, the database reads, >10 % of the
+disk is free and no turn is over a minute late; otherwise 503, with the reason
+in `pm2 logs` (`health.failed`: `disk_low`, `turn_overdue` or `error`).
+`turn_overdue` names the games that are stuck; `game.sweep_failed` or
+`game.persist_failed` lines above it say why.
 
 - Better Stack monitor on `https://lorciv.lorand77.dev/health`, every 3 min.
 - Better Stack heartbeat, daily, 2 h grace, pinged by the backup cron job

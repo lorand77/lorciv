@@ -2,12 +2,12 @@
 
 // GET /health, the uptime check's endpoint (src/health.js): a bare ok, no
 // session and no log line while healthy; a 503 and a health.failed line
-// saying why when the disk is low or a check throws.
+// saying why when the disk is low, a turn is not ended or a check throws.
 
 const fs = require("fs");
 const { test, before, after, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { startServer, client } = require("../helpers/server");
+const { startServer, client, registerUser, db } = require("../helpers/server");
 const { captureLogs } = require("../helpers/logs");
 
 let srv;
@@ -45,4 +45,29 @@ test("a check that throws answers 503 without the error, which goes to the log",
   assert.deepEqual(res.body, { ok: false });
   const line = logs.find("health.failed", { reason: "error" });
   assert.equal(line.fields.err, "Error: EIO: i/o error");
+});
+
+test("a turn that cannot be ended answers 503 until it is; one that ran out while the server was down does not", async () => {
+  const rooms = require("../../src/game/rooms");
+  const { c } = await registerUser(srv.baseUrl, "stuck");
+  const ai = { kind: "ai" };
+  const { id } = (await c.post("/api/games", { seats: [{ kind: "human" }, ai, ai, ai], turnTime: "10m" })).body;
+  const room = rooms.getRoom(id);
+  const status = async () => (await client(srv.baseUrl).get("/health")).status;
+  assert.equal(await status(), 200, "the turn still has time");
+  db().pragma("query_only = ON"); // reads work, no write does
+  try {
+    room.deadline = Date.now() - 61000;
+    rooms.sweepDeadlines();
+    assert.ok(room.deadline < Date.now() - 60000, "the write failed, so the turn has not ended");
+    assert.equal(await status(), 200, "in memory only just now, as after a restart");
+    room.loadedAt = Date.now() - 3600000;
+    assert.equal(await status(), 503);
+    assert.equal(logs.find("health.failed", { reason: "turn_overdue" }).fields.games, JSON.stringify([id]));
+  } finally {
+    db().pragma("query_only = OFF");
+  }
+  rooms.sweepDeadlines();
+  assert.ok(room.deadline > Date.now(), "the next turn has its clock");
+  assert.equal(await status(), 200);
 });

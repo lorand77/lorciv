@@ -163,6 +163,9 @@ function makeRoom(gameId, game, { seq, status, settings: gameSettings, hostId, s
     seats,
     // Milliseconds since the epoch when the current human turn expires, or null.
     deadline,
+    // When this room came into memory: a turn that ran out while the server was
+    // down is only late from here on (overdue).
+    loadedAt: Date.now(),
     // The JSON last written to the database: what viewFor hands out, and what
     // the room falls back to if a write fails.
     lastSnapshot: snapshotJson,
@@ -436,6 +439,15 @@ function sweepDeadlines(now = Date.now()) {
   return n;
 }
 
+// Games whose human turn ran out more than `ms` ago and still has not ended,
+// for /health: the sweep does it within a second, so something keeps failing
+// (the engine, the write) and everyone in the game is stuck.
+function overdue(ms, now = Date.now()) {
+  return [...rooms.values()]
+    .filter((r) => r.status === "active" && r.deadline !== null && now - Math.max(r.deadline, r.loadedAt) > ms)
+    .map((r) => r.gameId);
+}
+
 // Tables and games nobody has touched for ABANDON_DAYS are aborted.
 function sweepAbandoned() {
   const cutoff = `-${config.ABANDON_DAYS} days`;
@@ -546,6 +558,6 @@ module.exports = {
   events,
   createGame, joinSeat, leaveSeat, cancelTable, startGame,
   getRoom, seatOf, formerSeatOf, applyPlayerAction, leaveGame,
-  expireTurn, sweepDeadlines, sweepAbandoned, resumeAll,
+  expireTurn, sweepDeadlines, overdue, sweepAbandoned, resumeAll,
   viewFor, summary, listRooms, clearAll,
 };

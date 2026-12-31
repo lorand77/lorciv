@@ -268,34 +268,16 @@ pm2 list                        # lorciv "online"
 
 ### log rotation
 
-pm2 appends the app's stdout and stderr to `~/.pm2/logs/lorciv-out.log` and
-`~/.pm2/logs/lorciv-error.log` and never trims them, so without rotation they
-grow until the disk is full (and SQLite can no longer write). The rotation
-module is per user: install it as `lorciv` too:
-```
-pm2 install pm2-logrotate
-pm2 set pm2-logrotate:rotateInterval '0 0 * * *'   # rotate daily at midnight
-pm2 set pm2-logrotate:max_size 50M                 # and early if a file reaches 50 MB
-pm2 set pm2-logrotate:retain 14                    # keep 14 rotated files per log
-pm2 set pm2-logrotate:compress true                # gzip the rotated files
-```
-
-Rotated files sit next to the live ones as `lorciv-out__<date>.log.gz`.
-`retain` counts files, not days: a size-triggered rotation adds a file, so
-the 14 kept cover at most 14 days, never more. Rotation copies the file and
-then truncates it, so the app keeps writing without a restart. pm2's own
-`~/.pm2/pm2.log` is rotated too. The privacy policy says logs live 14 days:
-keep these settings in step with it.
-
-```
-pm2 conf pm2-logrotate     # show the current settings
-ls -lh ~/.pm2/logs/        # live and rotated files with their sizes
-```
+Logs are kept for 14 days, as the privacy policy promises: keep the two in step.
+Ubuntu's logrotate does it for all five games:
+[lorgames-server](https://github.com/lorand77/lorgames-server), `logrotate.conf` and
+`docs/setup.md`. Don't install pm2-logrotate.
 
 ## https with custom domain (Caddy)
 
 Caddy is installed and serving LorChess on this machine; ports 80 and 443 are
-open in the EC2 firewall. Port 3001 is not, and must stay closed: the app
+open in the EC2 firewall. Port 3001 is not, and in production the app listens
+on 127.0.0.1 only. It must stay closed to the world: the app
 trusts `X-Forwarded-For` for its login throttling (see `design.md`), which is
 only safe while every request comes through Caddy.
 

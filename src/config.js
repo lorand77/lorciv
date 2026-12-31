@@ -28,6 +28,8 @@ module.exports = {
   // LorChess has 3000 on the machine the two apps share; a different default
   // keeps them apart in development as well.
   PORT: intEnv("PORT", 3001),
+  // In production only Caddy, on the same machine, may reach the port; in development anyone who can reach the machine.
+  HOST: PRODUCTION ? "127.0.0.1" : undefined,
 
   // Signs the session cookie. MUST be overridden in production via env.
   SESSION_SECRET: process.env.SESSION_SECRET || "dev-insecure-secret-change-me",

@@ -34,7 +34,7 @@ startChatRetention();
 
 const { server } = createServer();
 
-server.listen(config.PORT, () => {
+server.listen({ port: config.PORT, host: config.HOST }, () => {
   log.info("process.start", {
     version,
     node: process.version,

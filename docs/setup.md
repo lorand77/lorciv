@@ -1,71 +1,11 @@
 # DEV environment
 
-## general setup
-- laptop/desktop
-- OS (Windows)
-- browser (Brave)
-- VSC
-- git
-- WSL2
-- Docker
+LorCiv is developed in an Ubuntu VM. How that is set up (Node, npm, Socket, VS
+Code, Git, Claude Code) and kept up to date is in
+[lorvm](https://github.com/lorand77/lorvm).
 
-## setup project
-- folder with code in the OS
-- open folder with VSC ("VSC project")
-- Ctrl-Sh-P add dev container... (ubuntu)
-- create git repo + publish to github
-
-## install stuff
-- install node+npm packages
-- install claude code
-
-
-### install node+npm
-```
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-npm config set ignore-scripts true
-npm config set save-exact true
-npm config set min-release-age=7
-
-npm config set prefix ~/.npm-global
-echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc
-# close terminal and open a new terminal
-
-npm install -g @socketsecurity/cli
-
-
-socket wrapper on
-npm install PACKAGE_NAME     ## routed via socket now
-
-
-# if needed:
-npm install PACKAGE_NAME --ignore-scripts=false
-```
-
-The wrapper aliases `npm` to `socket npm`. A leading backslash (`\npm`) skips the
-alias and runs plain npm, without Socket's check. Four things the wrapper changes:
-- It scans only packages that an install adds or changes in `node_modules`. For
-  a full scan: `rm -rf node_modules && npm ci`, and look for
-  `Socket npm found no risks` (not "no *new* risks").
-- It adds `--no-audit` whenever `node_modules` exists, so `npm audit fix` fixes
-  nothing. Use `npm audit fix --audit`.
-- `npm rebuild` through it runs no install scripts, yet still reports success.
-  Rebuild with `\npm rebuild ...`; the packages were already scanned when they
-  were installed.
-- Scripts (`npm test`, `npm run dev`, `npm start`) run under Node's permission
-  model, allowed to write only in the project, npm's prefix and npm's cache.
-  The tests put their database in the OS temp dir, so through the wrapper they
-  fail with `ERR_ACCESS_DENIED`. Run scripts with `node --run test` (built into
-  Node, no npm) or `\npm test`.
-
-### install claude code
-```
-curl -fsSL https://claude.ai/install.sh | bash
-```
-
-or install the VSC extension
+npm only installs versions that are at least 7 days old; never work around it:
+[packages.md](https://github.com/lorand77/lorvm/blob/main/docs/packages.md).
 
 ## run the app
 ```
@@ -76,39 +16,22 @@ npm ci             # installs exactly package-lock.json; wipes node_modules firs
 #   1. our global ignore-scripts=true  -> --ignore-scripts=false lifts it
 #   2. npm's install-script allowlist -> already granted by "allowScripts"
 #      in package.json (committed), so no `npm install-scripts approve` needed
-# The backslash bypasses the socket alias, whose rebuild silently does nothing.
+# Never `socket npm rebuild`: it silently does nothing.
 # Needed after every `npm ci`, since that deletes the compiled binary.
-\npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false
+npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false
 
 npm start
 ```
 
 If `npm test` or `npm start` fails with "Could not locate the bindings file",
-the rebuild was skipped or ran through the wrapper: run the `\npm rebuild` line.
+the rebuild was skipped or ran through Socket: run the `npm rebuild` line.
 
 ## test in browser
 open http://localhost:3001
 
 ## run the tests
 ```
-node --run test    # or: \npm test
-```
-Plain `npm test` goes through the wrapper, whose permission model blocks the
-tests' temporary database (see above).
-
-## updating node and socket
-npm is the version bundled with Node and is updated along with it.
-```
-sudo apt update && sudo apt install --only-upgrade nodejs
-
-# socket, through the alias so socket checks its own update; if it trips over
-# replacing itself mid-install, run it once as \npm install -g ...
-npm install -g @socketsecurity/cli
-
-# check: a full socket scan, the native rebuild and the tests
-npm ci    # look for "Socket npm found no risks"
-\npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false
-\npm test
+npm test
 ```
 
 --------------------------------------------------------
@@ -248,7 +171,7 @@ cd ~/lorciv && git pull && npm ci --omit=dev && pm2 restart lorciv
 
 `npm ci` deletes `node_modules` and reinstalls, so restart straight after.
 Here ignore-scripts is not set, so the native modules build during `npm ci`. If
-it ever is set on the server, add the `\npm rebuild ...` line from the dev
+it ever is set on the server, add the `npm rebuild ...` line from the dev
 "run the app" section before restarting. Never `npm install` or `npm audit fix`
 on the server: change dependencies in dev, test, commit the lockfile, deploy.
 

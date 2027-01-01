@@ -29,13 +29,13 @@ server validates every action with the rules the client previews by.
 
 ```sh
 npm ci
-\npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false
+npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false
 npm run dev    # http://localhost:3001
-node --run test
+npm test
 ```
 
-The rebuild and the test command are what they are because of the Socket
-wrapper used in development; see `docs/setup.md`.
+The rebuild is needed after every `npm ci` when npm's install scripts are off;
+see `docs/setup.md`.
 
 ## Docs
 

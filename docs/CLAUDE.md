@@ -11,9 +11,8 @@ Read `docs/design.md` before changing anything under `src/game/` or
 
 - `npm test` — whole suite. Run it before calling any change done.
   `TEST_LOG=1` shows the server's logs, which the tests silence by default.
-  In an interactive shell `npm` is the Socket wrapper, whose permission model
-  blocks the tests' temporary database: run `node --run test` or `\npm test`
-  there. A plain shell (a tool, a script) has no alias and `npm test` is fine.
+  Never through `socket npm`: its permission model blocks the tests' temporary
+  database.
 - `npm run test:coverage` — the suite with Node's built-in coverage report;
   fails if lines, branches or functions drop below 98 / 91 / 96 %. Files no
   test loads (`src/server.js`, `public/js/`) are not listed.
@@ -124,8 +123,9 @@ Read `docs/design.md` before changing anything under `src/game/` or
 - Catalogues (difficulties, turn-time presets, action names) are allowlists in
   `src/shared/`. Add entries there, not in ad-hoc lists elsewhere.
 - Native modules need a rebuild after `npm ci` or `npm install` because `ignore-scripts` is
-  on globally, and that rebuild must bypass the Socket wrapper (`\npm rebuild`),
-  which otherwise silently produces no binary: see "run the app" in `docs/setup.md`.
-- In an interactive shell `npm` is aliased to `socket npm`; in a script or a
-  tool's shell it is plain npm. Use `socket npm` explicitly where the wrapper is
-  wanted, `\npm` where it is not.
+  on globally: the `npm rebuild` line in "run the app" in `docs/setup.md`. Never
+  through `socket npm`, which silently produces no binary.
+- In a terminal a function sends only `npm install`, `npm ci` and the like
+  through Socket; a script's or a tool's shell has plain npm, so call
+  `socket npm install` or `socket npm ci` there. More in
+  [lorvm](https://github.com/lorand77/lorvm/blob/main/docs/packages.md#npm-here).

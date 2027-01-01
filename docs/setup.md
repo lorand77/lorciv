@@ -113,43 +113,24 @@ npm ci    # look for "Socket npm found no risks"
 
 --------------------------------------------------------
 
-# PROD environment - ubuntu server (AWS EC2)
+# PROD environment - ubuntu server
 
-LorCiv runs on the same EC2 instance as LorChess, as a separate process under
-its own system user, on its own port, with its own database, `.env`, pm2 daemon
-and backups. The two apps share nothing but the machine and Caddy.
-
-Machine-wide pieces (Node, the global pm2 package, Caddy, sqlite3, rclone, the
-swap file) were set up once by the LorChess setup and are not repeated here; what
-follows is what LorCiv adds, plus the per-user steps, which every app user does
-for themselves.
-
-## setup user
-
-```
-ssh ubuntu@IP_ADDRESS
-sudo adduser --disabled-password --gecos "" lorciv
-```
+LorCiv shares its server with LorChess, LorConquest, LorSpeed and LorCraft. What
+they share comes first and is in
+[lorgames-server](https://github.com/lorand77/lorgames-server): its
+[setup.md](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md)
+has the machine, swap, Node, pm2, Caddy, the user `lorciv`, the nightly job and
+log rotation. Here is what LorCiv itself needs (step 7 there).
 
 `lorciv` owns the code, the database and its pm2 daemon, and has no sudo.
 Commands starting with `sudo` run as `ubuntu`; everything else runs as
 `lorciv`, after `sudo -u lorciv -i`.
-
 
 ## project code
 ```
 sudo -u lorciv -i
 git clone https://github.com/lorand77/lorciv.git
 ```
-
-## node+npm
-
-Already on the machine (LorChess installed it). A Node update is machine-wide:
-```
-sudo apt update && sudo apt install --only-upgrade nodejs
-```
-then `pm2 update` as `lorciv` AND as `lorchess`: each app keeps running on the
-old Node until its own daemon is told (see "updating pm2").
 
 ## configure environment
 
@@ -191,7 +172,7 @@ Everything else has a default and is read in `src/config.js`; put it in `.env`
 only to change it:
 
 - `PORT` — the HTTP port (default 3001; LorChess has 3000 on this machine, and
-  Caddy proxies to 3001 below).
+  Caddy proxies to 3001).
 - `DB_PATH` — the SQLite file (default `data/lorciv.sqlite` in the project).
 - `DEADLINE_SWEEP_MS` — how often expired human turns are ended (default 1000).
 - `ABANDON_DAYS` — tables and games untouched this long are aborted (default 30).
@@ -213,21 +194,13 @@ npm ci --omit=dev
 npm start
 ```
 
-or better use pm2 (the global package is already installed, by LorChess's
-setup; each user runs their own daemon):
+or better use pm2:
 ```
-sudo -u lorciv -i
 cd ~/lorciv
 # node directly, not `npm start`: npm would stay in memory beside the game.
 # The same command as "start" in package.json: when that changes, `pm2 delete` it,
 # start it again with the new command, then `pm2 save`.
 pm2 start node --name lorciv -- --env-file-if-exists=.env src/server.js
-
-# survive reboot:
-pm2 save
-pm2 startup                     # prints a `sudo env PATH=... pm2 startup ... -u lorciv --hp /home/lorciv` line: run that as ubuntu
-systemctl is-enabled pm2-lorciv # "enabled", or the app won't start after a reboot
-
 
 pm2 list                        # see all running processes and their status
 pm2 logs lorciv                 # tail live logs
@@ -238,83 +211,37 @@ pm2 delete lorciv               # remove from pm2 entirely
 pm2 monit                       # live dashboard: CPU, memory, logs
 ```
 
-The boot service from `pm2 startup` is per user (`pm2-lorciv`), next to
-LorChess's `pm2-lorchess`; each brings its own daemon and app up at boot.
+After the first start `pm2 save` and `pm2 startup`, so that it comes back after a
+reboot: [step 7](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md#7-each-game).
 
-### updating pm2
-
-Two parts: the global package (installed with sudo, shared by both apps) and
-the daemon already running the app, which keeps the old version until told to
-reload.
-```
-sudo npm install -g pm2@latest  # as ubuntu, once for the machine
-
-sudo -u lorciv -i
-pm2 update                      # saves the list, restarts the daemon and the app (a few seconds down)
-pm2 save
-```
-and the same `pm2 update` as `lorchess`.
-
-- A Node update leaves pm2 installed, but the daemon keeps the old Node until
-  `pm2 update`.
-- The boot service from `pm2 startup` calls `/usr/bin/pm2`, which doesn't move,
-  so `pm2 startup` needn't be rerun.
-
-Check:
-```
-pm2 list                        # lorciv "online"
-```
-
+Updating Node, pm2 and Ubuntu, and rebooting, for all five games together:
+[lorgames-server, operations.md](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md#updating-ubuntu).
 
 ### log rotation
 
-Logs are kept for 14 days, as the privacy policy promises: keep the two in step.
-Ubuntu's logrotate does it for all five games:
-[lorgames-server](https://github.com/lorand77/lorgames-server), `logrotate.conf` and
-`docs/setup.md`. Don't install pm2-logrotate.
+Logs are kept for 14 days, as the privacy policy promises: change both together.
+The number is in `server/logrotate.conf` of lorgames-server. Don't install
+pm2-logrotate.
 
 ## https with custom domain (Caddy)
 
-Caddy is installed and serving LorChess on this machine; ports 80 and 443 are
-open in the EC2 firewall. Port 3001 is not, and in production the app listens
-on 127.0.0.1 only. It must stay closed to the world: the app
-trusts `X-Forwarded-For` for its login throttling (see `design.md`), which is
-only safe while every request comes through Caddy.
+The site `lorciv.lorand77.dev` is in `server/Caddyfile` of lorgames-server. Its
+HSTS line sends browsers that were there once straight to HTTPS for a year, for
+this host only.
 
-- name.com: manage DNS -> add A record: host `lorciv` -> IP_ADDRESS
-
-Add a second site block to /etc/caddy/Caddyfile:
-```
-lorchess.lorand77.dev {
-    reverse_proxy localhost:3000
-}
-
-lorciv.lorand77.dev {
-    header Strict-Transport-Security "max-age=31536000"
-    reverse_proxy localhost:3001
-}
-```
-
-The `header` line is HSTS: a browser that has been to the site once goes
-straight to HTTPS for a year, so a hostile network cannot hold a later visit
-on plain HTTP. It covers this host only; adding `includeSubDomains` on the
-parent domain, or `preload`, would commit every `*.lorand77.dev` host to
-HTTPS and is a decision for the whole domain. On a server already running,
-add the line to the existing block and reload Caddy as below.
-
-```
-sudo systemctl reload caddy
-```
+In production the app listens on 127.0.0.1 only. Port 3001 must stay closed to
+the world: the app trusts `X-Forwarded-For` for its login throttling (see
+`design.md`), which is only safe while every request comes through Caddy.
 
 ## deploying new code
+
+As `ubuntu`; it shows what is new, asks, and puts the old version back if the
+install fails ([more](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md#deploying-the-games)):
 ```
-git pull
-npm ci --omit=dev  # exactly the committed package-lock.json, nothing re-resolved
-pm2 restart lorciv
+cd ~/lorgames-server && git pull && bash deploy-games.sh lorciv
 ```
 
-As one line, run as `lorciv` from anywhere; a failed pull or install stops it
-before the restart:
+By hand, as `lorciv`; a failed pull or install stops it before the restart:
 ```
 cd ~/lorciv && git pull && npm ci --omit=dev && pm2 restart lorciv
 ```
@@ -390,43 +317,23 @@ Before deleting, make sure the request really comes from the account's owner.
 There is no email on file, so ask them to prove it from inside the account, for
 example by sending a chat message you name in one of their games.
 
-## backing up sqlite database
+## backups
 
-sqlite3 is installed (by LorChess's setup). As `lorciv`:
+Every night `scripts/backup.sh` writes a copy to `~/backups/` and to B2, and
+keeps 7 days here and 30 days there. The privacy policy says backups are kept for
+at most 90 days; this keeps well within that. The bucket is `lorciv-backups`;
+setting up rclone and the nightly cron line:
+[step 8](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md#8-the-nightly-backups).
+
+By hand, in the project dir:
 ```
-sudo -u lorciv -i
-cd ~/lorciv
-mkdir -p ~/backups
-sqlite3 data/lorciv.sqlite "VACUUM INTO '$HOME/backups/lorciv-backup-$(date +%F).sqlite'"
-```
-
-and move the backup file somewhere safe (e.g. download to local machine, upload to cloud storage etc.)
-
-
-### backup to B2
-
-rclone is installed (by LorChess's setup), but its configuration is per user:
-`lorciv` configures its own remote, pointing at its own bucket.
-```
-sudo -u lorciv -i
-rclone config                   # a remote named b2, bucket lorciv-backups
-rclone copy test1.txt b2:lorciv-backups/
-# restore:
-rclone copy b2:lorciv-backups/test1.txt .
+scripts/backup.sh               # the same as the nightly job
+sqlite3 data/lorciv.sqlite "VACUUM INTO '$HOME/backups/lorciv-backup-$(date +%F).sqlite'"   # local copy only
 ```
 
-and create a cron job to run the backup script `scripts/backup.sh` daily: as
-`lorciv`, `crontab -e` and add
-```
-0 3 * * * /home/lorciv/lorciv/scripts/backup.sh >> /home/lorciv/backups/backup.log 2>&1
-```
-It writes to `~/backups/`, the same folder as the manual backup above, and
-keeps 7 days there and 30 days in B2. The privacy policy says backups are kept
-for at most 90 days; this keeps well within that.
+### restoring from B2
 
-#### restoring from B2
-
-Restore, in the project dir:
+In the project dir:
 ```
 rclone copy b2:lorciv-backups/lorciv-backup-DATE.sqlite ~/backups/   # only if it isn't in ~/backups
 pm2 stop lorciv
@@ -434,6 +341,11 @@ cp ~/backups/lorciv-backup-DATE.sqlite data/lorciv.sqlite
 rm -f data/lorciv.sqlite-wal data/lorciv.sqlite-shm
 pm2 start lorciv
 ```
+
+If the whole server is gone:
+[lorgames-server, "If the server is lost"](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md#if-the-server-is-lost),
+then restore as above.
+
 ## monitoring (Better Stack)
 
 `/health` answers 200 when the app is up, the database reads, >10 % of the
@@ -443,8 +355,5 @@ in `pm2 logs` (`health.failed`: `disk_low`, `turn_overdue` or `error`).
 `game.persist_failed` lines above it say why.
 
 - Better Stack monitor on `https://lorciv.lorand77.dev/health`, every 3 min.
-- Better Stack heartbeat, daily, 2 h grace, pinged by the backup cron job
-  (keep its URL out of the repo):
-  ```
-  0 3 * * * /home/lorciv/lorciv/scripts/backup.sh >> /home/lorciv/backups/backup.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null <heartbeat URL>
-  ```
+- Better Stack heartbeat, daily, 2 h grace, pinged by the nightly backup
+  (keep its URL out of the repo).

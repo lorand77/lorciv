@@ -3,7 +3,8 @@
 Multiplayer Civ Lite: Node 24, Express 5, Socket.IO and better-sqlite3 on the
 server; vanilla JS in the browser. No bundler, no framework, no build step.
 The architecture and the reasons behind it, and what is decided but not built
-yet, are in `docs/design.md`; running and deploying is in `docs/setup.md`.
+yet, are in `docs/design.md`; installing and running is in `docs/setup.md`;
+deploying, users, backups and restore are in `docs/operations.md`.
 Read `docs/design.md` before changing anything under `src/game/` or
 `src/shared/`.
 
@@ -20,7 +21,7 @@ Read `docs/design.md` before changing anything under `src/game/` or
   Every env-driven constant is declared in `src/config.js`.
 - `npm run db:reset` deletes the local database. Ask before running it.
 - `npm run user:password|user:deactivate|user:reactivate|user:delete -- <name>`
-  — the account CLIs in `src/db/` (see `docs/setup.md`); they change real
+  — the account CLIs in `src/db/` (see `docs/operations.md`); they change real
   accounts and `user:delete` cannot be undone, so never run them unasked.
   `npm start` is the production entry.
 
@@ -72,10 +73,10 @@ Read `docs/design.md` before changing anything under `src/game/` or
   must not share a name with a file in `src/shared/`, which is served at `/js/`
   first. `public/assets/` holds the
   terrain and resource images.
-- `src/health.js` — `GET /health` for the uptime monitor (see "monitoring" in
-  `docs/setup.md`), mounted ahead of the session and the request log.
+- `src/health.js` — `GET /health` for the uptime monitor (see "Monitoring" in
+  `docs/operations.md`), mounted ahead of the session and the request log.
 - `scripts/backup.sh` — the nightly database backup to B2, run by cron on the
-  server (see `docs/setup.md`).
+  server (see `docs/operations.md`).
 - `tools/simulate.js` — N AI-only games on every core, win rates by seat with
   the AI flavors fixed, rotated or mirrored (`--seats`) and by flavor; run by
   hand, never loaded by the app.

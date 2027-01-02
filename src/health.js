@@ -1,7 +1,7 @@
 "use strict";
 
 // GET /health, for the external uptime check (Better Stack, see "monitoring"
-// in docs/setup.md). pm2 restarts a crashed process; this catches what pm2
+// in docs/operations.md). pm2 restarts a crashed process; this catches what pm2
 // cannot see: the box or Caddy down, the event loop stuck, the database
 // unreadable, the disk filling up, a game stuck on a turn that should have
 // ended. 200 { ok: true } or 503 { ok: false },

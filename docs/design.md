@@ -3,7 +3,7 @@
 What the code does and, more importantly, why. This describes the **current
 state**, not a plan: when a decision changes, change it here in the same
 commit. What is decided but not built yet is at the end, under "Decided, not
-yet built"; how to run and deploy is `docs/setup.md`; conventions for working in the repo
+yet built"; how to install and run is `docs/setup.md`, how to deploy and maintain `docs/operations.md`; conventions for working in the repo
 are in `docs/CLAUDE.md`.
 
 LorCiv is a multiplayer web version of Civ Lite, a small turn-based 4X game
@@ -75,7 +75,7 @@ tools/         simulate.js — N AI-only games over worker threads, by hand
 scripts/       backup.sh — the nightly database backup to B2, run by cron
 experiments/   <date>-<name>/ — one simulation experiment each: README.md, raw output
 test/          unit/, integration/, helpers/ (server.js, logs.js)
-docs/          CLAUDE.md design.md setup.md
+docs/          CLAUDE.md design.md operations.md setup.md
 ```
 
 ## Authentication
@@ -136,7 +136,7 @@ docs/          CLAUDE.md design.md setup.md
     meant to be shown elsewhere would need its own, looser header.
   - `X-Content-Type-Options: nosniff`; `X-Powered-By` is off.
   - HSTS is Caddy's, not the app's: it means something only on HTTPS, which
-    Caddy terminates (`docs/setup.md`, the Caddyfile).
+    Caddy terminates (the Caddyfile in lorgames-server).
 - **Same origin only** (`src/auth/origin.js`). `lax` keeps other sites out but
   not other hosts of this one: `lorchess.lorand77.dev` is the same site to a
   browser, so a script there would have the cookie sent with a socket it
@@ -440,7 +440,7 @@ Authentication); sessions last 7 days
 what the logs hold and their 14-day lifetime (log rotation, `docs/setup.md`);
 nothing is visible when signed out; there is no analytics. The page also
 promises nightly backups to Backblaze B2 kept for at most 90 days:
-`scripts/backup.sh`, run by cron on the server (`docs/setup.md`), keeps 7
+`scripts/backup.sh`, run by cron on the server (`docs/operations.md`), keeps 7
 days on the server and 30 in B2. The contact address is `lorciv@lorand77.dev`.
 
 ## The engine: `src/shared/`

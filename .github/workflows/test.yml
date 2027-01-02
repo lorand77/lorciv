@@ -1,0 +1,22 @@
+# Runs the whole test suite on GitHub after every push: a green tick or a red cross beside the commit.
+name: Tests
+
+on:
+  push:
+  workflow_dispatch:            # a "Run workflow" button on the Actions page
+
+permissions:
+  contents: read                # it may read the code and change nothing
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04-arm   # the same system and kind of processor as the game server
+    timeout-minutes: 15         # stop if a test hangs
+    steps:
+      # GitHub's own actions, pinned to an exact commit, as the packages are to exact versions
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1     # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci             # exactly package-lock.json, native modules included
+      - run: npm test
